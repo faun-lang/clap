@@ -1,0 +1,86 @@
+# The text of the generated help.
+
+import declared {
+  Command, Named, Entry, Expected, Amount, options_of, positionals_of, commands_of
+}
+
+export {render_help, value_name}
+
+# Returns the word that stands for a value whose type has no word of its own.
+value_name : Str -> Str
+value_name(name) ->
+  Str.from_utf8(name.to_utf8().map(.to_ascii_upper())).ok_or(name)
+
+render_help : (Str, Command) -> Str
+render_help(path, command) -> [
+  command.about,
+  "Usage: ${usage(path, command)}",
+  section("Commands", commands_of(command).map(|c| (c.name, c.about))),
+  section("Arguments", positionals_of(command).map(entry_row)),
+  section("Options", options_of(command).map(option_row).append(help_row)),
+]
+  .drop_if(.is_empty())
+  .join("\n\n")
+
+help_row = ("-h, --help", "Print help")
+
+usage(path, command) -> [path, "[OPTIONS]"]
+  .concat(positionals_of(command).map(entry_usage))
+  .concat(if commands_of(command).is_empty() then [] else ["<COMMAND>"])
+  .join(" ")
+
+entry_usage : Entry -> Str
+entry_usage({name, amount, *}) -> (
+  word = value_name(name)
+  amount is (
+    Required then "<${word}>"
+    Optional | Defaulted(_) then "[${word}]"
+    Many(0) then "[${word}]..."
+    Many(_) then "<${word}>..."
+  )
+)
+
+section(_, []) -> ""
+section(title, rows) -> (
+  width = rows.fold(0, |widest, (lead, _)| widest.max(lead.to_scalars().size()))
+  rows.map(|row| line(row, width)).prepend("${title}:").join("\n")
+)
+
+line((lead, ""), _) -> "  ${lead}"
+line((lead, note), width) -> "  ${lead.pad_end(width)}  ${note}"
+
+entry_row : Entry -> (Str, Str)
+entry_row({name, about: text, expected, amount}) ->
+  ("<${value_name(name)}>", notes([text, choices(expected), amount_note(amount)]))
+
+choices(Any(_)) -> ""
+choices(OneOf(names)) -> (
+  joined = names.join("|")
+  "[${joined}]"
+)
+
+option_row : Named -> (Str, Str)
+option_row({name, short, about: text, shape, amount}) -> (
+  lead = short is (
+    Letter(letter) then "-${letter}, "
+    LongOnly then "    "
+  )
+  long = shape is (
+    Flag then "--[no-]${name}"
+    Valued(expected) then "--${name} <${expected_word(expected)}>"
+  )
+  required = if amount is Required then "(required)" else ""
+  ("${lead}${long}", notes([text, required, amount_note(amount)]))
+)
+
+expected_word : Expected -> Str
+expected_word(Any(word)) -> word
+expected_word(OneOf(names)) -> names.join("|")
+
+amount_note : Amount -> Str
+amount_note(Defaulted(value)) -> "[default: ${value}]"
+amount_note(Many(0)) -> "(any number)"
+amount_note(Many(least)) -> "(at least ${least})"
+amount_note(Required | Optional) -> ""
+
+notes(parts) -> parts.drop_if(.is_empty()).join(" ")
