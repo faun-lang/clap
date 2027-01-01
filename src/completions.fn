@@ -103,10 +103,9 @@ zsh(program) -> (
 walk(program) -> [
   "    case \"$at $word\" in",
   "      *' --') at=\"$at --\" ;;",
-]
-  .concat(places(program.name, program).flat_map(walk_cases))
-  .append("    esac")
-  .join("\n")
+  *places(program.name, program).flat_map(walk_cases),
+  "    esac",
+].join("\n")
 
 walk_cases : Place -> List(Str)
 walk_cases({path, command}) -> commands_of(command)
@@ -124,16 +123,15 @@ candidates(program) -> [
   "  if [[ -n $wants ]]; then at=$wants",
   "  elif [[ $current == -* && $at != *' --' ]]; then at=\"$at -\"; fi",
   "  case \"$at\" in",
-]
-  .concat(places(program.name, program).flat_map(candidate_cases))
-  .append("    *) files=1 ;;")
-  .append("  esac")
-  .join("\n")
+  *places(program.name, program).flat_map(candidate_cases),
+  "    *) files=1 ;;",
+  "  esac",
+].join("\n")
 
 candidate_cases : Place -> List(Str)
 candidate_cases({path, command}) -> (
   options = options_of(command)
-  option_words = options.flat_map(all_spellings).concat(["--help", "-h"])
+  option_words = [*options.flat_map(all_spellings), "--help", "-h"]
   entries = positionals_of(command)
   words = commands_of(command)
     .map(.name)

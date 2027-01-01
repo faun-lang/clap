@@ -81,8 +81,7 @@ declaration_error(command) -> bad_name(command)
 first_error([]) -> Error(Missing)
 first_error([command, *rest]) -> declaration_error(command) | first_error(rest)
 
-bad_name({name, items, *}) -> [name]
-  .concat(items.map(item_name))
+bad_name({name, items, *}) -> [name, *items.map(item_name)]
   .find(|found| !is_name(found))
   .map(|found| "`${found}` is not a name of ASCII letters, digits, `-`, `_` and `.`")
 
